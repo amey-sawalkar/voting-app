@@ -1,0 +1,41 @@
+
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                echo 'Checking out Voting Application source code'
+                checkout scm
+            }
+        }
+
+        stage('Verify Repository') {
+            steps {
+                echo 'Verifying repository contents'
+                sh 'pwd'
+                sh 'ls -la'
+            }
+        }
+
+        stage('Build Complete') {
+            steps {
+                echo 'Initial CI pipeline completed successfully!'
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Pipeline executed successfully!'
+        }
+
+        failure {
+            echo 'Pipeline execution failed!'
+        }
+    }
+}
