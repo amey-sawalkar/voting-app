@@ -79,6 +79,7 @@ pipeline {
         }
 
 
+        
         stage('Push Images') {
             steps {
                 script {
@@ -88,35 +89,40 @@ pipeline {
                     ).trim()
 
                     withEnv(["GIT_COMMIT_TAG=${commitSha}"]) {
-                    withCredentials([
-                        usernamePassword(
-                            credentialsId: 'dockerhub-credentials',
-                            usernameVariable: 'DOCKER_USER',
-                            passwordVariable: 'DOCKER_TOKEN'
-                        )
-                    ])} {
-                        try {
-                            sh '''
-                                set -eu
+                        withCredentials([
+                            usernamePassword(
+                                credentialsId: 'dockerhub-credentials',
+                                usernameVariable: 'DOCKER_USER',
+                                passwordVariable: 'DOCKER_TOKEN'
+                            )
+                        ]) {
+                            try {
+                                sh '''
+                                    set -eu
 
-                                echo "$DOCKER_TOKEN" | docker login \
-                                    -u "$DOCKER_USER" --password-stdin
+                                    echo "$DOCKER_TOKEN" | docker login \
+                                        -u "$DOCKER_USER" --password-stdin
 
-                                for image in voting-frontend voting-service results-service; do
-                                    docker tag "$image:$BUILD_NUMBER" "$DOCKER_USER/$image:$BUILD_NUMBER"
-                                    docker tag "$image:$GIT_COMMIT_TAG" "$DOCKER_USER/$image:$GIT_COMMIT_TAG"
+                                    for image in voting-frontend voting-service results-service; do
+                                        docker tag "$image:$BUILD_NUMBER" \
+                                            "$DOCKER_USER/$image:$BUILD_NUMBER"
 
-                                    docker push "$DOCKER_USER/$image:$BUILD_NUMBER"
-                                    docker push "$DOCKER_USER/$image:$GIT_COMMIT_TAG"
-                                done
-                            '''
-                        } finally {
-                            sh 'docker logout || true'
+                                        docker tag "$image:$GIT_COMMIT_TAG" \
+                                            "$DOCKER_USER/$image:$GIT_COMMIT_TAG"
+
+                                        docker push "$DOCKER_USER/$image:$BUILD_NUMBER"
+                                        docker push "$DOCKER_USER/$image:$GIT_COMMIT_TAG"
+                                    done
+                                '''
+                            } finally {
+                                sh 'docker logout || true'
+                            }
                         }
                     }
                 }
             }
         }
+
 
 
     }
