@@ -9,33 +9,64 @@ pipeline {
     stages {
         stage('Checkout') {
             steps {
-                echo 'Checking out Voting Application source code'
                 checkout scm
             }
         }
 
-        stage('Verify Repository') {
+        stage('Frontend Build') {
             steps {
-                echo 'Verifying repository contents'
-                sh 'pwd'
-                sh 'ls -la'
+                sh '''
+                    docker run --rm \
+                      --volumes-from jenkins \
+                      -w "$WORKSPACE" \
+                      node:20-alpine \
+                      sh -c "cd frontend && npm install && npm run build"
+                '''
             }
         }
 
-        stage('Build Complete') {
+        stage('Voting Service Validation') {
             steps {
-                echo 'Initial CI pipeline completed successfully!'
+                sh '''
+                    docker run --rm \
+                      --volumes-from jenkins \
+                      -w "$WORKSPACE" \
+                      python:3.11-slim \
+                      sh -c "cd voting-service && pip install -r requirements.txt && pip check"
+                '''
+            }
+        }
+
+        stage('Results Service Validation') {
+            steps {
+                sh '''
+                    docker run --rm \
+                      --volumes-from jenkins \
+                      -w "$WORKSPACE" \
+                      python:3.11-slim \
+                      sh -c "cd results-service && pip install -r requirements.txt && pip check"
+                '''
+            }
+        }
+
+        stage('Docker Image Build') {
+            steps {
+                sh '''
+                    docker build -t voting-frontend:ci ./frontend
+                    docker build -t voting-service:ci ./voting-service
+                    docker build -t results-service:ci ./results-service
+                '''
             }
         }
     }
 
     post {
         success {
-            echo 'Pipeline executed successfully!'
+            echo 'All CI stages completed successfully!'
         }
 
         failure {
-            echo 'Pipeline execution failed!'
+            echo 'CI pipeline failed. Check the stage logs.'
         }
     }
 }
