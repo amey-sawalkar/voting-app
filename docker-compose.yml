@@ -29,7 +29,7 @@ services:
           memory: 512M
 
   voting-service:
-    build: amey1671/voting-service:${IMAGE_TAG}
+    image: amey1671/voting-service:${IMAGE_TAG}
     environment:
       DATABASE_HOST: postgres
       DATABASE_PORT: 5432
@@ -53,7 +53,7 @@ services:
           memory: 256M
 
   results-service:
-    build: amey1671/results-service:${IMAGE_TAG}
+    image: amey1671/results-service:${IMAGE_TAG}
     environment:
       DATABASE_HOST: postgres
       DATABASE_PORT: 5432
