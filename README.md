@@ -416,6 +416,40 @@ docker compose up --build
 
 If ports 5173, 8001, 8002, or 5432 are already occupied, stop the process using the port or change the host-side port in `docker-compose.yml`.
 
+## 11. Run the automated tests
+
+Each service has an independent pytest suite. The tests use a fresh in-memory SQLite database and FastAPI dependency overrides; they do not connect to the configured PostgreSQL database.
+
+### Run locally
+
+From the repository root, install each service's requirements and run its tests:
+
+```bash
+cd voting-service
+python -m pip install -r requirements.txt
+python -m pytest -q
+
+cd ../results-service
+python -m pip install -r requirements.txt
+python -m pytest -q
+```
+
+### Run inside Docker
+
+From the repository root, run each suite in a Python 3.11 container:
+
+```bash
+docker run --rm -v "$PWD:/workspace" -w /workspace/voting-service python:3.11-slim \
+  sh -c "pip install -r requirements.txt && pytest -q"
+
+docker run --rm -v "$PWD:/workspace" -w /workspace/results-service python:3.11-slim \
+  sh -c "pip install -r requirements.txt && pytest -q"
+```
+
+### Jenkins integration
+
+The Jenkins pipeline runs the voting and results pytest suites in separate `python:3.11-slim` containers, using the existing `--volumes-from jenkins` workspace sharing. A test failure fails its stage and prevents the later Docker Image Build stage from running.
+
 ## Learning note
 
 This project intentionally does not include Kubernetes manifests, Helm, CI/CD, Redis, RabbitMQ, Kafka, Celery, authentication, monitoring, or cloud-specific configuration. Those can be added later as separate DevOps exercises.

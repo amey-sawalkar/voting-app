@@ -25,26 +25,26 @@ pipeline {
             }
         }
 
-        stage('Voting Service Validation') {
+        stage('Voting Service Tests') {
             steps {
                 sh '''
                     docker run --rm \
                       --volumes-from jenkins \
                       -w "$WORKSPACE" \
                       python:3.11-slim \
-                      sh -c "cd voting-service && pip install -r requirements.txt && pip check"
+                      sh -c "cd voting-service && pip install -r requirements.txt && pip check && pytest -q"
                 '''
             }
         }
 
-        stage('Results Service Validation') {
+        stage('Results Service Tests') {
             steps {
                 sh '''
                     docker run --rm \
                       --volumes-from jenkins \
                       -w "$WORKSPACE" \
                       python:3.11-slim \
-                      sh -c "cd results-service && pip install -r requirements.txt && pip check"
+                      sh -c "cd results-service && pip install -r requirements.txt && pip check && pytest -q"
                 '''
             }
         }
