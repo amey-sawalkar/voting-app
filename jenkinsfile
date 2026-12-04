@@ -124,6 +124,58 @@ pipeline {
         }
 
 
+        stage('Deploy') {
+            steps {
+                script {
+                    def commitSha = sh(
+                        script: 'git rev-parse --short=7 HEAD',
+                        returnStdout: true
+                    ).trim()
+
+                    withEnv([
+                        "IMAGE_TAG=${commitSha}",
+                        "DEPLOY_DIR=/var/lib/docker/volumes/jenkins_home/_data/workspace/voting-app-ci"
+                    ]) {
+                        withCredentials([
+                            file(
+                                credentialsId: 'voting-app-env',
+                                variable: 'ENV_FILE'
+                            )
+                        ]) {
+                            sh '''
+                                set -eu
+
+                                echo "Deploying application version: $IMAGE_TAG"
+
+                                docker compose \
+                                -p voting-app \
+                                --project-directory "$DEPLOY_DIR" \
+                                -f "$DEPLOY_DIR/docker-compose.yml" \
+                                --env-file "$ENV_FILE" \
+                                pull voting-service results-service frontend
+
+                                docker compose \
+                                -p voting-app \
+                                --project-directory "$DEPLOY_DIR" \
+                                -f "$DEPLOY_DIR/docker-compose.yml" \
+                                --env-file "$ENV_FILE" \
+                                up -d --no-deps voting-service results-service frontend
+
+                                docker compose \
+                                -p voting-app \
+                                --project-directory "$DEPLOY_DIR" \
+                                -f "$DEPLOY_DIR/docker-compose.yml" \
+                                --env-file "$ENV_FILE" \
+                                ps
+                            '''
+                        }
+                    }
+                }
+            }
+        }
+
+
+
 
     }
 
