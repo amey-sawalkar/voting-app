@@ -29,7 +29,7 @@ services:
           memory: 512M
 
   voting-service:
-    build: ./voting-service
+    build: amey1671/voting-service:${IMAGE_TAG}
     environment:
       DATABASE_HOST: postgres
       DATABASE_PORT: 5432
@@ -53,7 +53,7 @@ services:
           memory: 256M
 
   results-service:
-    build: ./results-service
+    build: amey1671/results-service:${IMAGE_TAG}
     environment:
       DATABASE_HOST: postgres
       DATABASE_PORT: 5432
@@ -77,11 +77,7 @@ services:
           memory: 256M
 
   frontend:
-    build:
-      context: ./frontend
-      args:
-        VITE_VOTING_API_URL: /api/voting
-        VITE_RESULTS_API_URL: /api/results
+    image: amey1671/voting-frontend:${IMAGE_TAG}
     ports:
       - "5173:80"
     depends_on:
