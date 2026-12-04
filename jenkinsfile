@@ -32,7 +32,7 @@ pipeline {
                       --volumes-from jenkins \
                       -w "$WORKSPACE" \
                       python:3.11-slim \
-                      sh -c "cd voting-service && pip install -r requirements.txt && pip check && pytest -q"
+                      sh -c "cd voting-service && pip install -r requirements.txt && pip check && python -m pytest -q"
                 '''
             }
         }
@@ -44,7 +44,7 @@ pipeline {
                       --volumes-from jenkins \
                       -w "$WORKSPACE" \
                       python:3.11-slim \
-                      sh -c "cd results-service && pip install -r requirements.txt && pip check && pytest -q"
+                      sh -c "cd results-service && pip install -r requirements.txt && pip check && python -m pytest -q"
                 '''
             }
         }
