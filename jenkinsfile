@@ -49,15 +49,35 @@ pipeline {
             }
         }
 
+        
         stage('Docker Image Build') {
             steps {
-                sh '''
-                    docker build -t voting-frontend:ci ./frontend
-                    docker build -t voting-service:ci ./voting-service
-                    docker build -t results-service:ci ./results-service
-                '''
+                script {
+                    def commitSha = sh(
+                        script: 'git rev-parse --short=7 HEAD',
+                        returnStdout: true
+                    ).trim()
+
+                    def buildTag = "${env.BUILD_NUMBER}"
+                    def commitTag = commitSha
+
+                    sh """
+                        docker build -t voting-frontend:${buildTag} \
+                                    -t voting-frontend:${commitTag} \
+                                    -t voting-frontend:ci ./frontend
+
+                        docker build -t voting-service:${buildTag} \
+                                    -t voting-service:${commitTag} \
+                                    -t voting-service:ci ./voting-service
+
+                        docker build -t results-service:${buildTag} \
+                                    -t results-service:${commitTag} \
+                                    -t results-service:ci ./results-service
+                    """
+                }
             }
         }
+
     }
 
     post {
