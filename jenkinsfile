@@ -62,9 +62,13 @@ pipeline {
                     def commitTag = commitSha
 
                     sh """
-                        docker build -t voting-frontend:${buildTag} \
-                                    -t voting-frontend:${commitTag} \
-                                    -t voting-frontend:ci ./frontend
+                        docker build \
+                            --build-arg VITE_VOTING_API_URL=/api/voting \
+                            --build-arg VITE_RESULTS_API_URL=/api/results \
+                            -t voting-frontend:${buildTag} \
+                            -t voting-frontend:${commitTag} \
+                            -t voting-frontend:ci \
+                            ./frontend
 
                         docker build -t voting-service:${buildTag} \
                                     -t voting-service:${commitTag} \
