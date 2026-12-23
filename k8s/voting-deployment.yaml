@@ -13,6 +13,18 @@ spec:
       labels:
         app: voting-service
     spec:
+      serviceAccountName: db-init-checker
+      initContainers:
+        - name: wait-for-db-init
+          image: bitnami/kubectl:latest
+          command:
+            - sh
+            - -c
+            - |
+              until kubectl wait --for=condition=complete job/postgres-init --timeout=5s; do
+                echo "Waiting for database initialization..."
+                sleep 5
+              done
       containers:
         - name: voting-service
           image: amey1671/voting-service:e42a487
