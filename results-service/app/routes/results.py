@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import text
 
 
-from ..database import get_db
+from ..database import get_db, engine
 from ..models import Candidate, Vote
 from ..schemas import ResultResponse
 

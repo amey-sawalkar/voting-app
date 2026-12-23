@@ -26,7 +26,7 @@ spec:
               done
       containers:
         - name: results-service
-          image: amey1671/results-service:bf28d9c
+          image: amey1671/results-service:1d5b35c
           ports:
             - containerPort: 8002
           livenessProbe:

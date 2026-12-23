@@ -3,7 +3,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 
-from ..database import get_db
+from ..database import get_db, engine
 from ..models import Candidate, Vote
 from ..schemas import CandidateResponse, VoteCreate, VoteResponse
 
