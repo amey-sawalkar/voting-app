@@ -14,7 +14,7 @@ server {
     }
 
     location /api/voting/ {
-        set $backend_voting voting-service:8001;
+        set $backend_voting voting-service.default.svc.cluster.local:8001;
         rewrite ^/api/voting/(.*)$ /$1 break;
         proxy_pass http://$backend_voting;
 
@@ -25,7 +25,7 @@ server {
     }
 
     location /api/results/ {
-        set $backend_results results-service:8002;
+        set $backend_results results-service.default.svc.cluster.local:8002;
         rewrite ^/api/results/(.*)$ /$1 break;
         proxy_pass http://$backend_results;
 
