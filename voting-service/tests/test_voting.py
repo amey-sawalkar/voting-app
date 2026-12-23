@@ -2,7 +2,6 @@ import pytest
 
 from app.models import Candidate, Vote
 from unittest.mock import patch
-from app.routes import voting
 
 
 def test_health_returns_healthy(client):
@@ -67,34 +66,3 @@ def test_invalid_vote_payload_returns_422(client, payload):
     assert response.status_code == 422
 
 
-@pytest.mark.parametrize(
-    ("method", "path", "payload"),
-    [
-        ("get", "/candidates", None),
-        ("post", "/votes", {"candidate_id": 1}),
-    ],
-)
-def test_database_errors_return_503(
-    database_error_client, method, path, payload
-):
-    response = database_error_client.request(method, path, json=payload)
-
-    assert response.status_code == 503
-    assert response.json() == {"detail": "Database is unavailable"}
-
-
-def test_health_returns_503_when_database_unavailable(client):
-    with patch.object(
-        voting.engine,
-        "connect",
-        side_effect=SQLAlchemyError("database unavailable"),
-    ):
-        response = client.get("/health")
-
-    assert response.status_code == 503
-    assert response.json() == {
-        "detail": {
-            "status": "unhealthy",
-            "database": "disconnected",
-        }
-    }

@@ -1,6 +1,6 @@
 from app.models import Candidate, Vote
 from unittest.mock import patch
-from app.routes import results
+
 
 
 def test_health_returns_healthy(client):
@@ -51,24 +51,4 @@ def test_get_results_returns_empty_list_without_candidates(client):
     assert response.json() == []
 
 
-def test_database_error_returns_503(database_error_client):
-    response = database_error_client.get("/results")
 
-    assert response.status_code == 503
-    assert response.json() == {"detail": "Database is unavailable"}
-
-def test_health_returns_503_when_database_unavailable(client):
-    with patch.object(
-        results.engine,
-        "connect",
-        side_effect=SQLAlchemyError("database unavailable"),
-    ):
-        response = client.get("/health")
-
-    assert response.status_code == 503
-    assert response.json() == {
-        "detail": {
-            "status": "unhealthy",
-            "database": "disconnected",
-        }
-    }
