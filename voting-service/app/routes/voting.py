@@ -66,3 +66,7 @@ def health():
             status_code=503,
             detail={"status": "unhealthy", "database": "disconnected"}
         )
+
+@router.get("/live")
+def liveness():
+    return {"status": "alive"}

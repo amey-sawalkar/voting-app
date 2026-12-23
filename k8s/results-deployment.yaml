@@ -29,6 +29,15 @@ spec:
           image: amey1671/results-service:e42a487
           ports:
             - containerPort: 8002
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: 8002
+              scheme: HTTP
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 2
+            failureThreshold: 3
           readinessProbe:
             httpGet:
               path: /health
