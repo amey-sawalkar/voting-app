@@ -30,6 +30,16 @@ spec:
           image: amey1671/voting-service:e42a487
           ports:
             - containerPort: 8001
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+            successThreshold: 1        
           env:
             - name: DATABASE_HOST
               value: postgres

@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+from sqlalchemy import text
 
 from ..database import get_db
 from ..models import Candidate, Vote
@@ -44,4 +45,14 @@ def get_results(db: Session = Depends(get_db)):
 
 @router.get("/health")
 def health():
-    return {"status": "healthy"}
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+
+        return {"status": "healthy", "database": "connected"}
+
+    except Exception:
+        raise HTTPException(
+            status_code=503,
+            detail={"status": "unhealthy", "database": "disconnected"}
+        )
