@@ -1,13 +1,18 @@
 import pytest
 
 from app.models import Candidate, Vote
+from unittest.mock import patch
+from app.routes import voting
 
 
 def test_health_returns_healthy(client):
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "healthy"}
+    assert response.json() == {
+        "status": "healthy",
+        "database": "connected",
+    }
 
 
 def test_get_candidates_returns_candidates_in_id_order(client, db_session):
@@ -76,3 +81,20 @@ def test_database_errors_return_503(
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Database is unavailable"}
+
+
+def test_health_returns_503_when_database_unavailable(client):
+    with patch.object(
+        voting.engine,
+        "connect",
+        side_effect=SQLAlchemyError("database unavailable"),
+    ):
+        response = client.get("/health")
+
+    assert response.status_code == 503
+    assert response.json() == {
+        "detail": {
+            "status": "unhealthy",
+            "database": "disconnected",
+        }
+    }

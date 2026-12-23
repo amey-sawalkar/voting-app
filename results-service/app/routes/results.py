@@ -4,6 +4,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 
+
 from ..database import get_db
 from ..models import Candidate, Vote
 from ..schemas import ResultResponse
