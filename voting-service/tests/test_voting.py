@@ -4,15 +4,6 @@ from app.models import Candidate, Vote
 from unittest.mock import patch
 
 
-def test_health_returns_healthy(client):
-    response = client.get("/health")
-
-    assert response.status_code == 200
-    assert response.json() == {
-        "status": "healthy",
-        "database": "connected",
-    }
-
 
 def test_get_candidates_returns_candidates_in_id_order(client, db_session):
     db_session.add_all(

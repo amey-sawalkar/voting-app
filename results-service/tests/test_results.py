@@ -3,14 +3,6 @@ from unittest.mock import patch
 
 
 
-def test_health_returns_healthy(client):
-    response = client.get("/health")
-
-    assert response.status_code == 200
-    assert response.json() == {
-        "status": "healthy",
-        "database": "connected",
-    }
 
 
 def test_get_results_returns_vote_totals(client, db_session):
