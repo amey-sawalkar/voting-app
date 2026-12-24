@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .routes.voting import router as voting_router
 
-
+# Simulate a startup failure if the environment variable is set to "true"
 if os.getenv("SIMULATE_STARTUP_FAILURE") == "true":
     raise RuntimeError("Simulated startup failure")
 
