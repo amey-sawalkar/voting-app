@@ -2,6 +2,8 @@ services:
   jenkins:
     image: custom-jenkins:latest
     container_name: jenkins
+    group_add:
+      - "973"
 
     ports:
       - "8080:8080"
