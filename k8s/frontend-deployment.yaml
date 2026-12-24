@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: amey1671/voting-frontend:1d5b35c
+          image: amey1671/voting-frontend:aaf6604
           ports:
             - containerPort: 80
           env:

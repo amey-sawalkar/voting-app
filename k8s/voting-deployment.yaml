@@ -27,7 +27,7 @@ spec:
               done
       containers:
         - name: voting-service
-          image: amey1671/voting-service:1d5b35c
+          image: amey1671/voting-service:aaf6604
           ports:
             - containerPort: 8001
           livenessProbe:
