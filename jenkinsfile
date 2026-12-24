@@ -155,7 +155,7 @@ pipeline {
 
                                 kubectl set image deployment/voting-service \
                                     voting-service=$DOCKER_USER/voting-service:$IMAGE_TAG
-                                // below condition is to test the rollback
+                                # below condition is to test the rollback
                                 kubectl set env deployment/voting-service \
                                     SIMULATE_STARTUP_FAILURE=true
 
