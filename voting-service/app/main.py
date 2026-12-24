@@ -10,7 +10,6 @@ app = FastAPI(title="Voting Service")
 
 frontend_origin = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")
 
-raise RuntimeError("Simulated application startup failure")
 
 app.add_middleware(
     CORSMiddleware,
