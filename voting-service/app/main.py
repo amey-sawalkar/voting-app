@@ -6,6 +6,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from .routes.voting import router as voting_router
 
 
+if os.getenv("SIMULATE_STARTUP_FAILURE") == "true":
+    raise RuntimeError("Simulated startup failure")
+
+
 app = FastAPI(title="Voting Service")
 
 frontend_origin = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")
