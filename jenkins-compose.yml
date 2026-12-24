@@ -17,7 +17,8 @@ services:
       - /home/amey/.minikube:/home/amey/.minikube:ro
 
     networks:
-      - minikube
+      minikube:
+        ipv4_address: 192.168.49.3
 
     restart: unless-stopped
 

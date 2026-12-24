@@ -128,7 +128,8 @@ pipeline {
         }
 
 
-        stage('Deploy') {
+
+        stage('Deploy to Kubernetes') {
             steps {
                 script {
                     def commitSha = sh(
@@ -136,47 +137,42 @@ pipeline {
                         returnStdout: true
                     ).trim()
 
-                    withEnv([
-                        "IMAGE_TAG=${commitSha}",
-                        "DEPLOY_DIR=/var/lib/docker/volumes/jenkins_home/_data/workspace/voting-app-ci"
+                    withCredentials([
+                        usernamePassword(
+                            credentialsId: 'dockerhub-credentials',
+                            usernameVariable: 'DOCKER_USER',
+                            passwordVariable: 'DOCKER_TOKEN'
+                        )
                     ]) {
-                        withCredentials([
-                            file(
-                                credentialsId: 'voting-app-env',
-                                variable: 'ENV_FILE'
-                            )
-                        ]) {
+                        withEnv(["IMAGE_TAG=${commitSha}"]) {
                             sh '''
                                 set -eu
 
-                                echo "Deploying application version: $IMAGE_TAG"
+                                echo "Deploying version: $IMAGE_TAG"
 
-                                docker compose \
-                                -p voting-app \
-                                --project-directory "$DEPLOY_DIR" \
-                                -f "$DEPLOY_DIR/docker-compose.yml" \
-                                --env-file "$ENV_FILE" \
-                                pull voting-service results-service frontend
+                                kubectl set image deployment/frontend \
+                                    frontend=$DOCKER_USER/voting-frontend:$IMAGE_TAG
 
-                                docker compose \
-                                -p voting-app \
-                                --project-directory "$DEPLOY_DIR" \
-                                -f "$DEPLOY_DIR/docker-compose.yml" \
-                                --env-file "$ENV_FILE" \
-                                up -d --no-deps voting-service results-service frontend
+                                kubectl set image deployment/voting-service \
+                                    voting-service=$DOCKER_USER/voting-service:$IMAGE_TAG
 
-                                docker compose \
-                                -p voting-app \
-                                --project-directory "$DEPLOY_DIR" \
-                                -f "$DEPLOY_DIR/docker-compose.yml" \
-                                --env-file "$ENV_FILE" \
-                                ps
+                                kubectl set image deployment/results-service \
+                                    results-service=$DOCKER_USER/results-service:$IMAGE_TAG
+
+                                echo "Waiting for Kubernetes rollouts..."
+
+                                kubectl rollout status deployment/frontend --timeout=180s
+                                kubectl rollout status deployment/voting-service --timeout=180s
+                                kubectl rollout status deployment/results-service --timeout=180s
+
+                                echo "All deployments completed successfully!"
                             '''
                         }
                     }
                 }
             }
         }
+
 
 
 
