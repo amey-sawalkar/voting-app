@@ -153,11 +153,10 @@ pipeline {
                                 kubectl set image deployment/frontend \
                                     frontend=$DOCKER_USER/voting-frontend:$IMAGE_TAG
 
-                                kubectl set image deployment/voting-service \
-                                    voting-service=$DOCKER_USER/voting-service:$IMAGE_TAG
-                                # below condition is to test the rollback
-                                kubectl set env deployment/voting-service \
-                                    SIMULATE_STARTUP_FAILURE=true
+                                #kubectl set image deployment/voting-service \
+                                #    voting-service=$DOCKER_USER/voting-service:$IMAGE_TAG
+                                kubectl patch deployment voting-service --type=strategic \
+                                -p "{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"voting-service\",\"image\":\"$DOCKER_USER/voting-service:$IMAGE_TAG\",\"env\":[{\"name\":\"SIMULATE_STARTUP_FAILURE\",\"value\":\"true\"}]}]}}}}"
 
                                 kubectl set image deployment/results-service \
                                     results-service=$DOCKER_USER/results-service:$IMAGE_TAG
