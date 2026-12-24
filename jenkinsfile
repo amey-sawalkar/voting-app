@@ -161,21 +161,34 @@ pipeline {
 
                                 echo "Waiting for Kubernetes rollouts..."
 
-                                kubectl rollout status deployment/frontend --timeout=180s
-                                kubectl rollout status deployment/voting-service --timeout=180s
-                                kubectl rollout status deployment/results-service --timeout=180s
 
-                                echo "All deployments completed successfully!"
+                                for deployment in frontend voting-service results-service; do
+                                    echo "Verifying rollout: $deployment"
+
+                                    if ! kubectl rollout status deployment/$deployment --timeout=180s; then
+                                        echo "Rollout failed for $deployment. Initiating rollback..."
+
+                                        kubectl rollout undo deployment/$deployment
+
+                                        kubectl rollout status deployment/$deployment --timeout=180s || true
+
+                                        exit 1
+                                    fi
+                                done
+
+
+                                echo "Final Deployment Status:"
+                                kubectl get deployments
+
+                                echo "Running Pods:"
+                                kubectl get pods -o wide
+
                             '''
                         }
                     }
                 }
             }
         }
-
-
-
-
 
     }
 
