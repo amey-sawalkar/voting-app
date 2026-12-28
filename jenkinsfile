@@ -154,7 +154,7 @@ pipeline {
                                     frontend=$DOCKER_USER/voting-frontend:$IMAGE_TAG
 
                                 kubectl patch deployment voting-service --type=strategic \
-    -p "{\"spec\":{\"template\":{\"spec\":{\"containers\":[{\"name\":\"voting-service\",\"image\":\"$DOCKER_USER/voting-service:$IMAGE_TAG\",\"env\":[{\"name\":\"SIMULATE_STARTUP_FAILURE\",\"value\":\"true\"}]}]}}}}"
+  -p '{"spec":{"template":{"spec":{"containers":[{"name":"voting-service","image":"'"$DOCKER_USER"'/voting-service:'"$IMAGE_TAG"'","env":[{"name":"SIMULATE_STARTUP_FAILURE","value":"true"}]}]}}}}'
 
                                 echo "Waiting for Kubernetes rollouts..."
 
