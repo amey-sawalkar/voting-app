@@ -1,0 +1,452 @@
+---
+# Source: voting-app/templates/db-init-rbac.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: db-init-checker
+
+---
+# Source: voting-app/templates/postgres-secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-secret
+type: Opaque
+stringData:
+  POSTGRES_DB: "voting_db"
+  POSTGRES_USER: "voting_user"
+  POSTGRES_PASSWORD: "postgres"
+---
+# Source: voting-app/templates/postgres-init-configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+data:
+  init.sql: |
+    CREATE TABLE IF NOT EXISTS candidates (
+        id SERIAL PRIMARY KEY,
+        name VARCHAR(100) NOT NULL UNIQUE
+    );
+    
+    CREATE TABLE IF NOT EXISTS votes (
+        id SERIAL PRIMARY KEY,
+        candidate_id INTEGER NOT NULL REFERENCES candidates(id),
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    
+    INSERT INTO candidates (name)
+    VALUES
+        ('Candidate A'),
+        ('Candidate B'),
+        ('Candidate C')
+    ON CONFLICT (name) DO NOTHING;
+    
+---
+# Source: voting-app/templates/postgres-pvc.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+  storageClassName: standard
+---
+# Source: voting-app/templates/db-init-rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: db-init-reader
+rules:
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "watch"]
+
+---
+# Source: voting-app/templates/db-init-rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: db-init-reader-binding
+subjects:
+  - kind: ServiceAccount
+    name: db-init-checker
+    namespace: default
+roleRef:
+  kind: Role
+  name: db-init-reader
+  apiGroup: rbac.authorization.k8s.io
+---
+# Source: voting-app/templates/frontend-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  labels:
+    app: frontend
+spec:
+  type: ClusterIP
+  selector:
+    app: frontend
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 80
+---
+# Source: voting-app/templates/postgres-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels:
+    app: postgres
+spec:
+  type: ClusterIP
+  selector:
+    app: postgres
+  ports:
+    - protocol: TCP
+      port: 5432
+      targetPort: 5432
+---
+# Source: voting-app/templates/results-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: results-service
+  labels:
+    app: results-service
+spec:
+  type: ClusterIP
+  selector:
+    app: results-service
+  ports:
+    - protocol: TCP
+      port: 8002
+      targetPort: 8002
+---
+# Source: voting-app/templates/voting-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: voting-service
+  labels:
+    app: voting-service
+spec:
+  type: ClusterIP
+  selector:
+    app: voting-service
+  ports:
+    - protocol: TCP
+      port: 8001
+      targetPort: 8001
+---
+# Source: voting-app/templates/frontend-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  labels:
+    app: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: "amey1671/voting-frontend:d80a84c"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          env:
+            - name: DNS_RESOLVER
+              value: "10.96.0.10"
+---
+# Source: voting-app/templates/postgres-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  labels:
+    app: postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: "postgres:16"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_DB
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+          volumeMounts:
+            - name: postgres-storage
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: postgres-storage
+          persistentVolumeClaim:
+            claimName: postgres-pvc
+---
+# Source: voting-app/templates/results-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: results-service
+  labels:
+    app: results-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: results-service
+  template:
+    metadata:
+      labels:
+        app: results-service
+    spec:
+      serviceAccountName: db-init-checker
+
+      initContainers:
+        - name: wait-for-db-init
+          image: "bitnami/kubectl:latest"
+          command:
+            - sh
+            - -c
+            - |
+              until kubectl wait --for=condition=complete job/postgres-init --timeout=5s; do
+                echo "Waiting for database initialization..."
+                sleep 5
+              done
+
+      containers:
+        - name: results-service
+          image: "amey1671/results-service:e88a23f"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8002
+
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: 8002
+              scheme: HTTP
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 2
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+            successThreshold: 1
+
+          env:
+            - name: DATABASE_HOST
+              value: postgres
+            - name: DATABASE_PORT
+              value: "5432"
+            - name: DATABASE_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_DB
+            - name: DATABASE_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_USER
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+---
+# Source: voting-app/templates/voting-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: voting-service
+  labels:
+    app: voting-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: voting-service
+  template:
+    metadata:
+      labels:
+        app: voting-service
+    spec:
+      serviceAccountName: db-init-checker
+
+      initContainers:
+        - name: wait-for-db-init
+          image: "bitnami/kubectl:latest"
+          command:
+            - sh
+            - -c
+            - |
+              until kubectl wait --for=condition=complete job/postgres-init --timeout=5s; do
+                echo "Waiting for database initialization..."
+                sleep 5
+              done
+
+      containers:
+        - name: voting-service
+          image: "amey1671/voting-service:d80a84c"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8001
+
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: 8001
+              scheme: HTTP
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 2
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+            successThreshold: 1
+
+          env:
+            - name: DATABASE_HOST
+              value: postgres
+            - name: DATABASE_PORT
+              value: "5432"
+            - name: DATABASE_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_DB
+            - name: DATABASE_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_USER
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+---
+# Source: voting-app/templates/postgres-init-job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: postgres-init
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: postgres-init
+          image: "postgres:16"
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h postgres -p 5432 -U "$POSTGRES_USER"; do
+                echo "Waiting for PostgreSQL..."
+                sleep 2
+              done
+
+              psql -h postgres \
+                -U "$POSTGRES_USER" \
+                -d "$POSTGRES_DB" \
+                -v ON_ERROR_STOP=1 \
+                -f /sql/init.sql
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_USER
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_DB
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+          volumeMounts:
+            - name: init-sql
+              mountPath: /sql
+              readOnly: true
+      volumes:
+        - name: init-sql
+          configMap:
+            name: postgres-init
+---
+# Source: voting-app/templates/ingress.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: voting-ingress
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80

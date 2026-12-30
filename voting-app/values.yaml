@@ -1,0 +1,67 @@
+frontend:
+  replicaCount: 1
+
+  image:
+    repository: amey1671/voting-frontend
+    tag: "d80a84c"
+    pullPolicy: IfNotPresent
+
+  dnsResolver: "10.96.0.10"
+
+  service:
+    type: ClusterIP
+    port: 80
+
+votingService:
+  replicaCount: 1
+
+  image:
+    repository: amey1671/voting-service
+    tag: "d80a84c"
+    pullPolicy: Always
+
+  serviceAccountName: db-init-checker
+
+  initContainer:
+    image: bitnami/kubectl:latest  
+
+  service:
+    type: ClusterIP
+    port: 8001
+
+resultsService:
+  replicaCount: 1
+
+  image:
+    repository: amey1671/results-service
+    tag: "e88a23f"
+    pullPolicy: IfNotPresent
+
+  serviceAccountName: db-init-checker
+
+  initContainer:
+    image: bitnami/kubectl:latest
+
+  service:
+    type: ClusterIP
+    port: 8002
+
+postgres:
+  database: voting_db
+  username: voting_user
+  password: postgres
+
+  persistence:
+    size: 5Gi
+    storageClass: standard
+
+  replicaCount: 1
+
+  image:
+    repository: postgres
+    tag: "16"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 5432

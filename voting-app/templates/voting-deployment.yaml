@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: voting-service
+  labels:
+    app: voting-service
+spec:
+  replicas: {{ .Values.votingService.replicaCount }}
+  selector:
+    matchLabels:
+      app: voting-service
+  template:
+    metadata:
+      labels:
+        app: voting-service
+    spec:
+      serviceAccountName: {{ .Values.votingService.serviceAccountName }}
+
+      initContainers:
+        - name: wait-for-db-init
+          image: "{{ .Values.votingService.initContainer.image }}"
+          command:
+            - sh
+            - -c
+            - |
+              until kubectl wait --for=condition=complete job/postgres-init --timeout=5s; do
+                echo "Waiting for database initialization..."
+                sleep 5
+              done
+
+      containers:
+        - name: voting-service
+          image: "{{ .Values.votingService.image.repository }}:{{ .Values.votingService.image.tag }}"
+          imagePullPolicy: {{ .Values.votingService.image.pullPolicy }}
+          ports:
+            - containerPort: 8001
+
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: 8001
+              scheme: HTTP
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 2
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+            successThreshold: 1
+
+          env:
+            - name: DATABASE_HOST
+              value: postgres
+            - name: DATABASE_PORT
+              value: "5432"
+            - name: DATABASE_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_DB
+            - name: DATABASE_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_USER
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
