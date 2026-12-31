@@ -161,7 +161,7 @@ stage('Deploy to Kubernetes') {
                             --set resultsService.image.tag="$IMAGE_TAG" \
                             --wait \
                             --timeout 180s \
-                            --atomic \
+                            --rollback-on-failure \
                             --force-conflicts
 
                         echo "Helm deployment completed successfully."
