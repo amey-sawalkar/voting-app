@@ -26,6 +26,15 @@ RUN curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.35/deb/Release.key \
     && apt-get update \
     && apt-get install -y kubectl
 
+# Install Helm
+RUN curl -fsSL https://packages.buildkite.com/helm-linux/helm-debian/gpgkey \
+       | gpg --dearmor -o /usr/share/keyrings/helm.gpg \
+    && chmod 644 /usr/share/keyrings/helm.gpg \
+    && echo "deb [signed-by=/usr/share/keyrings/helm.gpg] https://packages.buildkite.com/helm-linux/helm-debian/any/ any main" \
+       > /etc/apt/sources.list.d/helm-stable-debian.list \
+    && apt-get update \
+    && apt-get install -y helm
+
 # Clean package cache
 RUN apt-get clean \
     && rm -rf /var/lib/apt/lists/*

@@ -129,63 +129,58 @@ pipeline {
 
 
 
-        stage('Deploy to Kubernetes') {
-            steps {
-                script {
-                    def commitSha = sh(
-                        script: 'git rev-parse --short=7 HEAD',
-                        returnStdout: true
-                    ).trim()
+ 
+stage('Deploy to Kubernetes') {
+    steps {
+        script {
+            def commitSha = sh(
+                script: 'git rev-parse --short=7 HEAD',
+                returnStdout: true
+            ).trim()
 
-                    withCredentials([
-                        usernamePassword(
-                            credentialsId: 'dockerhub-credentials',
-                            usernameVariable: 'DOCKER_USER',
-                            passwordVariable: 'DOCKER_TOKEN'
-                        )
-                    ]) {
-                        withEnv(["IMAGE_TAG=${commitSha}"]) {
-                            sh '''
-                                set -eu
+            withCredentials([
+                usernamePassword(
+                    credentialsId: 'dockerhub-credentials',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_TOKEN'
+                )
+            ]) {
+                withEnv(["IMAGE_TAG=${commitSha}"]) {
+                    sh '''
+                        set -eu
 
-                                echo "Deploying version: $IMAGE_TAG"
+                        echo "Deploying version: $IMAGE_TAG"
 
-                                kubectl set image deployment/frontend \
-                                    frontend=$DOCKER_USER/voting-frontend:$IMAGE_TAG
+                        helm upgrade --install voting-app ./voting-app \
+                            --namespace default \
+                            --set frontend.image.repository="$DOCKER_USER/voting-frontend" \
+                            --set frontend.image.tag="$IMAGE_TAG" \
+                            --set votingService.image.repository="$DOCKER_USER/voting-service" \
+                            --set votingService.image.tag="$IMAGE_TAG" \
+                            --set resultsService.image.repository="$DOCKER_USER/results-service" \
+                            --set resultsService.image.tag="$IMAGE_TAG" \
+                            --wait \
+                            --timeout 180s \
+                            --atomic \
+                            --force-conflicts
 
-                                kubectl set image deployment/voting-service \
-                                    voting-service=$DOCKER_USER/voting-service:$IMAGE_TAG
+                        echo "Helm deployment completed successfully."
 
-                                echo "Waiting for Kubernetes rollouts..."
+                        echo "Helm Release Status:"
+                        helm status voting-app --namespace default
 
+                        echo "Deployment Status:"
+                        kubectl get deployments
 
-                                for deployment in frontend voting-service results-service; do
-                                    echo "Verifying rollout: $deployment"
-
-                                    if ! kubectl rollout status deployment/$deployment --timeout=180s; then
-                                        echo "Rollout failed for $deployment. Initiating rollback..."
-
-                                        kubectl rollout undo deployment/$deployment
-
-                                        kubectl rollout status deployment/$deployment --timeout=180s || true
-
-                                        exit 1
-                                    fi
-                                done
-
-
-                                echo "Final Deployment Status:"
-                                kubectl get deployments
-
-                                echo "Running Pods:"
-                                kubectl get pods -o wide
-
-                            '''
-                        }
-                    }
+                        echo "Running Pods:"
+                        kubectl get pods -o wide
+                    '''
                 }
             }
         }
+    }
+}
+
 
     }
 
